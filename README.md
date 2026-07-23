@@ -1,5 +1,7 @@
 # nn-cpp — aproximace funkcí neuronovou sítí (C++20)
 
+![CI](https://github.com/navidofek-cmyk/nn-cpp/actions/workflows/ci.yml/badge.svg)
+
 Malá, na ničem nezávislá dopředná neuronová síť (vícevrstvý perceptron)
 s back-propagací, napsaná v čistém C++20 s využitím pouze standardní knihovny.
 Demo natrénuje síť na aproximaci několika matematických funkcí.
