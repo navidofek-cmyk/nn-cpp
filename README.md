@@ -17,7 +17,9 @@ Demo natrénuje síť na aproximaci několika matematických funkcí.
 ## Struktura
 
 ```
-include/nn/neural_network.hpp   knihovna (Activation, Layer, NeuralNetwork)
+include/nn/neural_network.hpp            knihovna (Activation, Layer, NeuralNetwork)
+include/nn/neural_network_annotated.hpp  učební kopie s komentářem u každého řádku
+                                         (typ proměnné + význam); chová se identicky
 src/main.cpp                    demo — aproximace několika funkcí
 tests/test_nn.cpp               jednoduché testy (XOR, regrese sinu, tvary)
 CMakeLists.txt                  build
