@@ -1,0 +1,93 @@
+# nn-cpp — aproximace funkcí neuronovou sítí (C++20)
+
+Malá, na ničem nezávislá dopředná neuronová síť (vícevrstvý perceptron)
+s back-propagací, napsaná v čistém C++20 s využitím pouze standardní knihovny.
+Demo natrénuje síť na aproximaci několika matematických funkcí.
+
+## Co to umí
+
+- Plně propojené vrstvy s volitelnou aktivační funkcí na každé vrstvě
+  (`sigmoid`, `tanh`, `relu`, `leaky_relu`, `identity`).
+- Trénink mini-batch stochastickým gradientním sestupem (SGD) s MSE ztrátou.
+- He/Xavier inicializace vah, volitelný callback pro sledování ztráty.
+- Celá knihovna je v jednom hlavičkovém souboru: `include/nn/neural_network.hpp`.
+
+## Struktura
+
+```
+include/nn/neural_network.hpp   knihovna (Activation, Layer, NeuralNetwork)
+src/main.cpp                    demo — aproximace několika funkcí
+tests/test_nn.cpp               jednoduché testy (XOR, regrese sinu, tvary)
+CMakeLists.txt                  build
+```
+
+## Sestavení a spuštění
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+
+./build/approximate      # demo trénuje a vypisuje tabulky chyb
+./build/nn_tests         # testy (nebo: ctest --test-dir build)
+```
+
+Vyžaduje kompilátor s podporou C++20 (GCC 10+, Clang 12+, MSVC 2019+).
+
+## Aproximované funkce v demu
+
+Jednorozměrné (vstup `x`, výstup `f(x)`):
+
+| Funkce                | Definiční obor |
+|-----------------------|----------------|
+| `sin(x)`              | `[-π, π]`      |
+| `x²`                  | `[-1, 1]`      |
+| `exp(-x²)`            | `[-3, 3]`      |
+| `0.5·sin(3x) + 0.5`   | `[-π, π]`      |
+
+Dvourozměrná (vstup `x, y`):
+
+| Funkce            | Definiční obor  |
+|-------------------|-----------------|
+| `sin(x)·cos(y)`   | `[-π, π]²`      |
+
+Pro každou funkci se vytvoří nová síť, natrénuje se na vzorcích z definičního
+oboru a vypíše se tabulka porovnávající predikci sítě se skutečnou hodnotou
+včetně střední a maximální absolutní chyby.
+
+## Použití knihovny
+
+```cpp
+#include "nn/neural_network.hpp"
+using namespace nn;
+
+// Síť 1 -> 32 (tanh) -> 32 (tanh) -> 1 (lineární výstup)
+NeuralNetwork net(1, {
+    {32, activations::tanh()},
+    {32, activations::tanh()},
+    {1,  activations::identity()},
+});
+
+std::vector<Vector> inputs  = {{-1.0}, {0.0}, {1.0}};
+std::vector<Vector> targets = {{ 1.0}, {0.0}, {1.0}};
+
+TrainingConfig cfg;
+cfg.epochs = 3000;
+cfg.learning_rate = 0.02;
+net.train(inputs, targets, cfg);
+
+Vector y = net.predict(std::vector<Scalar>{0.5});  // -> přibližně 0.25
+```
+
+## Jak to funguje
+
+Síť je klasický MLP trénovaný gradientním sestupem:
+
+1. **Dopředný průchod** — každá vrstva spočítá `a = f(W·x + b)` a uloží si
+   mezivýsledky pro zpětný průchod.
+2. **Zpětná propagace** — z výstupní vrstvy se spočítá chyba `δ = (a − t)·f'(z)`
+   a řetězovým pravidlem se propaguje k dřívějším vrstvám.
+3. **Aktualizace** — gradienty se přes mini-batch nasčítají a váhy se posunou
+   proti gradientu s krokem `learning_rate`.
+
+Pro hladké funkce se osvědčují skryté vrstvy s `tanh` a lineární výstupní
+vrstva (`identity`), která umí reprezentovat libovolný rozsah hodnot.
