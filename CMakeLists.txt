@@ -12,16 +12,19 @@ endif()
 add_library(nn INTERFACE)
 target_include_directories(nn INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Shared strict-warning flags applied to every target we build.
+if(MSVC)
+    set(NN_WARNINGS /W4)
+else()
+    set(NN_WARNINGS -Wall -Wextra)
+endif()
+
 add_executable(approximate src/main.cpp)
 target_link_libraries(approximate PRIVATE nn)
-
-if(MSVC)
-    target_compile_options(approximate PRIVATE /W4)
-else()
-    target_compile_options(approximate PRIVATE -Wall -Wextra -O2)
-endif()
+target_compile_options(approximate PRIVATE ${NN_WARNINGS})
 
 enable_testing()
 add_executable(nn_tests tests/test_nn.cpp)
 target_link_libraries(nn_tests PRIVATE nn)
+target_compile_options(nn_tests PRIVATE ${NN_WARNINGS})
 add_test(NAME nn_tests COMMAND nn_tests)

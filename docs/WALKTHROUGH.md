@@ -378,7 +378,7 @@ cfg.epochs = 8000; cfg.learning_rate = 0.03; cfg.batch_size = 16;
 **Proč `identity` na výstupu:** regrese potřebuje neomezený obor hodnot; `tanh`
 na výstupu by uměl jen `(-1,1)`.
 **Proč zrovna 8000 epoch a lr 0.03:** empiricky — nižší-frekvenční funkce (sin,
-x²) konvergují dřív, ale `0.5·sin(3x)` potřebuje víc kroků; hodnoty jsou zvolené
+x²) konvergují dřív, ale `0.5·sin(3x)+0.5` potřebuje víc kroků; hodnoty jsou zvolené
 tak, aby *všechny* úlohy skončily s malou chybou. Seed `1234` dělá běh
 reprodukovatelný.
 **Proč `on_epoch` tiskne ve vědeckém formátu:** ztráta padá přes několik řádů
@@ -411,7 +411,7 @@ for (const auto& task : tasks_1d) run_task_1d(task);
 ```
 **Proč seznam a smyčka:** přidání další funkce k aproximaci = jeden řádek. Kód,
 který trénuje a vyhodnocuje, se nemění — čistá separace „data vs. logika".
-**Proč vybrané funkce (sin, x², gauss, sin(3x)):** pokrývají různé režimy —
+**Proč vybrané funkce (sin, x², gauss, 0.5·sin(3x)+0.5):** pokrývají různé režimy —
 periodická, polynomiální, lokalizovaná „hrbol", vyšší frekvence. Ukazují, že
 stejná architektura zvládne kvalitativně různé cíle.
 **Proč `return 0`:** signalizuje operačnímu systému úspěch; nenulový kód by
