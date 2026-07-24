@@ -340,6 +340,21 @@ opakovaným realokacím vektoru při `push_back`.
 vektory (obecně víc vstupů/výstupů). I pro 1D funkci je vstup vektor délky 1 —
 konzistence s 2D případem.
 
+### `split_holdout` a `eval_set` — trénink vs. validace
+```cpp
+Split split_holdout(in, tg, stride);   // každý stride-tý vzorek → validace
+ErrStats eval_set(net, in, tg);        // mae + max chyba na dané množině
+```
+**Proč vůbec rozdělovat data:** kdyby se chyba měřila jen na datech, na kterých
+se síť učila, nepoznali bychom rozdíl mezi „naučila se tvar funkce" a „zapamatovala
+si trénovací body" (přeučení). Proto se `stride`-tý vzorek (zde každý pátý, tj.
+20 %) dá stranou jako **validační** a síť ho během tréninku nikdy nevidí.
+**Proč `ErrStats {mae, max_err}`:** vrací obě čísla najednou, aby se stejným
+kódem daly změřit trénovací i validační data a výsledky se daly postavit vedle
+sebe.
+**Co dělá dobrý výsledek:** validační chyba ≈ trénovací chyba → síť generalizuje.
+Kdyby byla validační výrazně vyšší, byl by to příznak přeučení.
+
 ### `evaluate_1d` — hustá mřížka vs. tabulka
 ```cpp
 constexpr std::size_t grid = 200;   // měření chyby
@@ -368,19 +383,26 @@ tak, aby *všechny* úlohy skončily s malou chybou. Seed `1234` dělá běh
 reprodukovatelný.
 **Proč `on_epoch` tiskne ve vědeckém formátu:** ztráta padá přes několik řádů
 (z ~10⁻¹ na ~10⁻³); `std::scientific` to zobrazí čitelně.
+**Proč 150 vzorků a `split_holdout(…, 5)`:** vygeneruje se 150 bodů, z nichž 20 %
+(30) jde do validace a zbytek (120) do tréninku. Síť se učí jen z trénovací části
+(`net.train(data.train_in, …)`) a chyba se pak hlásí zvlášť pro trénink a zvlášť
+pro neviděnou validaci — tak je vidět, že se opravdu naučila tvar funkce.
 
 ### `run_task_2d` — mřížka 24×24
 ```cpp
-constexpr std::size_t side = 24;   // 576 trénovacích bodů
+constexpr std::size_t side = 24;   // 576 bodů celkem
 {48, tanh()}, {48, tanh()}, {1, identity()}
+const Split data = split_holdout(inputs, targets, 5);  // 20 % do validace
 ```
 **Proč mřížka a ne náhodné body:** 2D funkci chceme pokrýt rovnoměrně; pravidelná
 mřížka `side×side` to zaručí. 24×24 = 576 vzorků je kompromis mezi pokrytím a
-rychlostí.
+rychlostí; z nich ~116 (každý pátý) padne do validace a ~460 zbude na trénink.
 **Proč širší vrstvy (48 vs. 32):** 2D funkce má bohatší strukturu než 1D →
 potřebuje víc neuronů, aby ji síť zachytila.
-**Proč se v evaluaci jede po *anti-diagonále* `(x, hi-…)`:** jeden průřez 2D
-funkcí, který se vejde do tabulky a ukáže chování v obou proměnných najednou.
+**Proč se hlásí trénink i validace zvlášť:** stejně jako u 1D — porovnání chyby na
+viděných a neviděných bodech ukáže, jestli síť generalizuje, nebo se přeučila.
+Tabulka pod tím pak projede jeden průřez 2D funkcí po *anti-diagonále* `(x, hi−…)`,
+aby bylo vidět chování v obou proměnných najednou.
 
 ### `main` — tabulka úloh
 ```cpp

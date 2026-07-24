@@ -265,13 +265,18 @@
           jak se křivka jmenuje, jaká je, a na jakém kousku světa se má naučit.</p>
       </div>
       <figure class="code">
-        <figcaption class="code__bar"><span class="dot"></span>src/main.cpp — seznam funkcí</figcaption>
+        <figcaption class="code__bar"><span class="dot"></span>src/main.cpp — čtyři křivky na přímce…</figcaption>
 <pre><code><span class="tok-key">const</span> std::vector&lt;Task1D&gt; tasks_1d = {
   {<span class="tok-str">"sin(x)"</span>,      [](Scalar x){ <span class="tok-key">return</span> std::<span class="tok-fn">sin</span>(x); }, -pi, pi},
   {<span class="tok-str">"x^2"</span>,         [](Scalar x){ <span class="tok-key">return</span> x*x;         }, -<span class="tok-num">1.0</span>, <span class="tok-num">1.0</span>},
   {<span class="tok-str">"exp(-x^2)"</span>,   [](Scalar x){ <span class="tok-key">return</span> std::<span class="tok-fn">exp</span>(-x*x); }, -<span class="tok-num">3.0</span>, <span class="tok-num">3.0</span>},
   {<span class="tok-str">"0.5*sin(3x)+0.5"</span>, [](Scalar x){ <span class="tok-key">return</span> <span class="tok-num">0.5</span>*std::<span class="tok-fn">sin</span>(<span class="tok-num">3</span>*x)+<span class="tok-num">0.5</span>; }, -pi, pi},
 };</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>…a pátá křivka žije ve dvou rozměrech</figcaption>
+<pre><code><span class="tok-key">const</span> Task2D task_2d{ <span class="tok-str">"sin(x)*cos(y)"</span>,
+  [](Scalar x, Scalar y){ <span class="tok-key">return</span> std::<span class="tok-fn">sin</span>(x) * std::<span class="tok-fn">cos</span>(y); }, -pi, pi};</code></pre>
       </figure>
       <p class="aside"><b>Ve skutečnosti:</b> úloha je jen struktura <code>Task1D</code> — název,
         funkce a meze <code>lo…hi</code>. Přidat další křivku znamená dopsat jeden řádek;
@@ -471,18 +476,21 @@ b[i] -= scale * gb[i];  <span class="tok-com">// totéž pro práh</span></code>
       <div class="prose">
         <p class="tale">A ejhle — síť nakreslila všechny křivky, a mýlila se míň než o
           vlásek. Aby to nebyla jen pohádka, hlídají ji <em>stráže</em> (testy): naučí ji
-          záludné XOR a změří, že zármutek u sinusovky opravdu klesl. A poslové ze tří
-          zemí (Linux, Windows, macOS) potvrdí, že kouzlo funguje všude stejně.</p>
+          záludné XOR a změří, že zármutek u sinusovky opravdu klesl. Navíc si síť
+          nechá stranou <em>neviděná</em> data (validaci) — a protože se na nich mýlí
+          stejně málo jako na trénovacích, víme, že se opravdu naučila tvar křivky,
+          ne jen nazpaměť body. A poslové ze tří zemí (Linux, Windows, macOS)
+          potvrdí, že kouzlo funguje všude stejně.</p>
       </div>
       <div class="results">
         <table>
-          <thead><tr><th>funkce</th><th class="n">průměrná chyba</th><th class="n">největší chyba</th></tr></thead>
+          <thead><tr><th>funkce</th><th class="n">chyba — trénink</th><th class="n">chyba — neviděná data</th></tr></thead>
           <tbody>
-            <tr><td>sin(x)</td><td class="n">0.0063</td><td class="n">0.014</td></tr>
-            <tr><td>x²</td><td class="n">0.0035</td><td class="n">0.014</td></tr>
-            <tr><td>exp(−x²)</td><td class="n">0.0031</td><td class="n">0.011</td></tr>
-            <tr><td>0.5·sin(3x)+0.5</td><td class="n">0.0154</td><td class="n">0.086</td></tr>
-            <tr><td>sin(x)·cos(y)</td><td class="n">0.0439</td><td class="n">0.205</td></tr>
+            <tr><td>sin(x)</td><td class="n">0.0060</td><td class="n">0.0059</td></tr>
+            <tr><td>x²</td><td class="n">0.0036</td><td class="n">0.0036</td></tr>
+            <tr><td>exp(−x²)</td><td class="n">0.0031</td><td class="n">0.0032</td></tr>
+            <tr><td>0.5·sin(3x)+0.5</td><td class="n">0.0154</td><td class="n">0.0152</td></tr>
+            <tr><td>sin(x)·cos(y)</td><td class="n">0.0466</td><td class="n">0.0487</td></tr>
           </tbody>
         </table>
       </div>
