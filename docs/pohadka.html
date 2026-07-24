@@ -206,6 +206,24 @@
   th { color: var(--gold); font-weight: 600; letter-spacing: 0.04em; }
   td.n { text-align: right; }
   td.val { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- LANDSCAPE VISUALIZATION (chapter 11) ---------- */
+  figure.viz { margin: 1.8rem 0 0.4rem; }
+  .viz canvas {
+    display: block; width: 100%; max-width: 30rem; margin: 0.5rem auto 0;
+    aspect-ratio: 1 / 1; border: 1px solid var(--line); border-radius: 10px;
+    background: #100d1a; box-shadow: 0 10px 30px -22px var(--shadow);
+  }
+  .viz__legend {
+    text-align: center; font-family: var(--mono); font-size: 0.7rem;
+    color: var(--ink-2); margin: 0.7rem 0 0; letter-spacing: 0.02em;
+  }
+  .viz__legend .sw {
+    display: inline-block; width: 0.72em; height: 0.72em; border-radius: 50%;
+    vertical-align: -0.06em; margin-right: 0.2em;
+  }
+  .sw--deep { background: #f2c775; }
+  .sw--shallow { background: #e0899a; }
   .ok { color: var(--green); }
 
   /* ---------- EPILOG ---------- */
@@ -522,6 +540,11 @@ b[i] -= scale * gb[i];  <span class="tok-com">// totéž pro práh</span></code>
           A ten div: poutník bloudil po krajině, kterou se <em>naučila síť</em> — a
           přesto našel skoro přesně tam, kde leží to skutečné nejhlubší údolí.</p>
       </div>
+      <figure class="viz">
+        <figcaption class="code__bar"><span class="dot"></span>naučená krajina — vrstevnice a cesty poutníka</figcaption>
+        <canvas id="landscape" aria-label="Vrstevnicová mapa krajiny se dvěma údolími; tečky ukazují, kde skončily sestupové cesty z náhodných počátků — většina v hlubokém údolí."></canvas>
+        <p class="viz__legend"><span class="sw sw--deep"></span>hluboké údolí &nbsp;·&nbsp; <span class="sw sw--shallow"></span>mělké údolí &nbsp;·&nbsp; zlaté dno = nejnižší</p>
+      </figure>
       <figure class="code">
         <figcaption class="code__bar"><span class="dot"></span>src/learned_surface.cpp — naučená krajina jako cíl</figcaption>
 <pre><code><span class="tok-com">// naučená krajina = výstup natrénované sítě</span>
@@ -654,6 +677,136 @@ nn::opt::ObjFn krajina = [&amp;net](<span class="tok-key">const</span> nn::opt::
     }
     requestAnimationFrame(loop);
     window.addEventListener('resize', size);
+  })();
+
+  /* ---- naučená krajina: vrstevnice + sestupy poutníka (kapitola 11) ---- */
+  (function landscape(){
+    const c = document.getElementById('landscape');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+
+    // Stejná krajina jako v src/learned_surface.cpp: dvě gaussovská údolí.
+    const DEEP = [0.6, 0.6], SHALLOW = [-0.7, -0.5];
+    function surf(x, y){
+      const d = -Math.exp(-(((x-0.6)**2)+((y-0.6)**2))/0.3);
+      const s = -0.6*Math.exp(-(((x+0.7)**2)+((y+0.5)**2))/0.3);
+      return d + s;
+    }
+    function grad(x, y){ const h=1e-3;
+      return [ (surf(x+h,y)-surf(x-h,y))/(2*h), (surf(x,y+h)-surf(x,y-h))/(2*h) ]; }
+    // Sestup po gradientu z (x0,y0); vrátí posloupnost bodů.
+    function descend(x0, y0){
+      let x=x0, y=y0; const pts=[[x,y]]; const lr=0.05;
+      for (let i=0;i<300;i++){
+        const g=grad(x,y); const gn=Math.hypot(g[0],g[1]); if (gn<1e-4) break;
+        x-=lr*g[0]; y-=lr*g[1];
+        x=Math.max(-2,Math.min(2,x)); y=Math.max(-2,Math.min(2,y));
+        pts.push([x,y]);
+      }
+      return pts;
+    }
+    function endType(p){
+      const e=p[p.length-1];
+      const dd=Math.hypot(e[0]-DEEP[0], e[1]-DEEP[1]);
+      const ds=Math.hypot(e[0]-SHALLOW[0], e[1]-SHALLOW[1]);
+      return dd<=ds ? 'deep' : 'shallow';
+    }
+
+    let W, H, field;
+    // mapování domény [-2,2]^2 -> pixely
+    const px = x => (x+2)/4*(W-1), py = y => (2-y)/4*(H-1);
+
+    function lerp(a,b,t){ return a+(b-a)*t; }
+    function buildField(){
+      field = ctx.createImageData(W, H);
+      const data = field.data;
+      const gold=[242,199,117], indigo=[20,17,31];
+      const vmin=-1.0, vmax=0.04;
+      for (let j=0;j<H;j++){
+        const y = 2 - 4*j/(H-1);
+        for (let i=0;i<W;i++){
+          const x = -2 + 4*i/(W-1);
+          let t = (surf(x,y)-vmin)/(vmax-vmin); t=Math.max(0,Math.min(1,t));
+          const g = Math.pow(t, 0.85);           // zvýrazni dna
+          const k = (j*W+i)*4;
+          data[k]   = lerp(gold[0], indigo[0], g);
+          data[k+1] = lerp(gold[1], indigo[1], g);
+          data[k+2] = lerp(gold[2], indigo[2], g);
+          data[k+3] = 255;
+        }
+      }
+    }
+    function size(){
+      const cssW = c.clientWidth || 320;
+      const res = Math.min(Math.round(cssW * Math.min(window.devicePixelRatio||1, 1.5)), 420);
+      W = H = res; c.width = W; c.height = H;
+      buildField();
+    }
+
+    function ring(cx, cy, color){
+      ctx.strokeStyle=color; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(px(cx),py(cy),7,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle=color; ctx.globalAlpha=0.25;
+      ctx.beginPath(); ctx.arc(px(cx),py(cy),7,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha=1;
+    }
+    function dot(x,y,color,r){ ctx.fillStyle=color; ctx.beginPath(); ctx.arc(px(x),py(y),r||2.5,0,Math.PI*2); ctx.fill(); }
+    function colorFor(t){ return t==='deep' ? '#f2c775' : '#e0899a'; }
+
+    const landed = [];                 // kam dopadly minulé sestupy
+    function drawStatic(){
+      ctx.putImageData(field, 0, 0);
+      for (const m of landed) dot(m.x, m.y, colorFor(m.t), 2.4);
+      ring(SHALLOW[0], SHALLOW[1], '#e0899a');
+      ring(DEEP[0], DEEP[1], '#f2c775');
+    }
+
+    // Statická varianta (bez pohybu): pár hotových cest.
+    function drawReduced(){
+      drawStatic();
+      const starts=[[-1.2,-1.2],[1.5,-1.5],[-1.6,1.4],[1.6,1.5],[0.2,-1.8],[-1.8,0.1]];
+      for (const s of starts){
+        const p=descend(s[0],s[1]); const t=endType(p);
+        ctx.strokeStyle = t==='deep' ? 'rgba(242,199,117,.8)' : 'rgba(224,137,154,.85)';
+        ctx.lineWidth=1.6; ctx.beginPath();
+        p.forEach((q,i)=> i?ctx.lineTo(px(q[0]),py(q[1])):ctx.moveTo(px(q[0]),py(q[1])));
+        ctx.stroke();
+        landed.push({x:p[p.length-1][0], y:p[p.length-1][1], t});
+      }
+      // zdůrazni „uvázlý" sestup z (-1.2,-1.2)
+      const stuck=descend(-1.2,-1.2);
+      dot(stuck[stuck.length-1][0], stuck[stuck.length-1][1], '#e0899a', 4);
+    }
+
+    let raf=null, runner=null, idx=0, cooldown=0, first=true;
+    function newRunner(){
+      // první poutník vyrazí z (-1.2,-1.2) a uvázne v mělkém; pak náhodně
+      const x0 = first ? -1.2 : (Math.random()*4-2);
+      const y0 = first ? -1.2 : (Math.random()*4-2);
+      first=false;
+      runner = descend(x0,y0); idx=0;
+    }
+    function frame(){
+      drawStatic();
+      if (runner){
+        idx = Math.min(idx+2, runner.length-1);
+        ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.6; ctx.beginPath();
+        for (let i=0;i<=idx;i++){ const q=runner[i]; i?ctx.lineTo(px(q[0]),py(q[1])):ctx.moveTo(px(q[0]),py(q[1])); }
+        ctx.stroke();
+        const head=runner[idx]; dot(head[0],head[1],'#ffffff',3.2);
+        if (idx>=runner.length-1){
+          const t=endType(runner);
+          landed.push({x:runner[runner.length-1][0], y:runner[runner.length-1][1], t});
+          if (landed.length>70) landed.shift();
+          runner=null; cooldown=36;      // ~0.6 s pauza
+        }
+      } else if (--cooldown<=0){ newRunner(); }
+      raf=requestAnimationFrame(frame);
+    }
+
+    size();
+    window.addEventListener('resize', ()=>{ if(raf) cancelAnimationFrame(raf); landed.length=0; first=true; runner=null; cooldown=0; size(); if(reduce) drawReduced(); else { raf=requestAnimationFrame(frame); } });
+    if (reduce) drawReduced(); else raf=requestAnimationFrame(frame);
   })();
 
   /* ---- postupné odkrývání kapitol ---- */
