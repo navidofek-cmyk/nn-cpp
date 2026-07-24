@@ -80,6 +80,46 @@ void test_sine_regression() {
     check(after < 0.01, "sine loss is small (after=" + std::to_string(after) + ")");
 }
 
+// Generalization: train on one set of points, then check the error on points
+// the network never saw during training (a held-out validation set). Low error
+// on unseen data means the network learned the shape of the function, not just
+// memorized the training samples.
+void test_generalization() {
+    // Training points: 40 samples on [-pi, pi] at even positions.
+    std::vector<nn::Vector> train_in, train_tg;
+    for (int i = 0; i < 40; ++i) {
+        const double x = -3.14159 + 2 * 3.14159 * i / 39.0;
+        train_in.push_back({x});
+        train_tg.push_back({std::sin(x)});
+    }
+    // Validation points: 25 samples at DIFFERENT positions (offset), so they do
+    // not coincide with the training points.
+    std::vector<nn::Vector> val_in, val_tg;
+    for (int i = 0; i < 25; ++i) {
+        const double x = -3.0 + 6.0 * (i + 0.5) / 25.0;
+        val_in.push_back({x});
+        val_tg.push_back({std::sin(x)});
+    }
+
+    nn::NeuralNetwork net(1,
+                          {
+                              {24, nn::activations::tanh()},
+                              {1, nn::activations::identity()},
+                          },
+                          /*seed=*/13);
+
+    nn::TrainingConfig cfg;
+    cfg.epochs = 3000;
+    cfg.learning_rate = 0.02;
+    cfg.batch_size = 8;
+    net.train(train_in, train_tg, cfg);
+
+    // Error on the validation set (unseen data) must be small.
+    const double val_loss = net.loss(val_in, val_tg);
+    check(val_loss < 0.02,
+          "generalizes to unseen data (val loss=" + std::to_string(val_loss) + ")");
+}
+
 // Output dimensionality and basic invariants.
 void test_shapes() {
     nn::NeuralNetwork net(3,
@@ -98,6 +138,7 @@ void test_shapes() {
 int main() {
     test_shapes();
     test_xor();
+    test_generalization();
     test_sine_regression();
 
     if (g_failures == 0) {

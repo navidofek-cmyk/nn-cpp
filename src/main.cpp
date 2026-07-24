@@ -49,6 +49,48 @@ void make_dataset_1d(const Task1D& task,          // task:const Task1D& – úlo
     }
 }
 
+// ---------------------------------------------------------------------------
+//  Rozdělení na trénovací a validační data (train / validation split)
+// ---------------------------------------------------------------------------
+//  Validace = data, která síť při učení NEVIDÍ. Jen na nich se pozná, jestli se
+//  síť naučila obecný tvar funkce (generalizace), nebo si jen zapamatovala
+//  trénovací body (přeučení, „overfitting").
+struct Split {                              // výsledek rozdělení datasetu
+    std::vector<Vector> train_in, train_tg;  // trénovací část (síť se z ní učí)
+    std::vector<Vector> val_in, val_tg;      // validační část (síť ji nikdy nevidí)
+};
+
+// Každý `stride`-tý vzorek dá stranou jako validační, zbytek je trénovací.
+Split split_holdout(const std::vector<Vector>& in,   // in:vstupy celého datasetu
+                    const std::vector<Vector>& tg,   // tg:cíle celého datasetu
+                    std::size_t stride) {            // stride:size_t – např. 5 = 20 % do validace
+    Split s;                                          // s:Split – výsledek
+    for (std::size_t i = 0; i < in.size(); ++i) {     // i:size_t – index vzorku
+        if (i % stride == 0) {                        // každý stride-tý…
+            s.val_in.push_back(in[i]);                // …jde do validace
+            s.val_tg.push_back(tg[i]);
+        } else {                                      // ostatní…
+            s.train_in.push_back(in[i]);              // …jdou do tréninku
+            s.train_tg.push_back(tg[i]);
+        }
+    }
+    return s;                                         // vrať rozdělený dataset
+}
+
+// Střední a maximální absolutní chyba sítě na dané množině (in, tg).
+struct ErrStats { Scalar mae; Scalar max_err; };     // dvojice: průměrná a největší chyba
+ErrStats eval_set(nn::NeuralNetwork& net,            // net:síť
+                  const std::vector<Vector>& in,     // in:vstupy množiny
+                  const std::vector<Vector>& tg) {   // tg:cíle množiny
+    Scalar mae = 0, mx = 0;                           // mae, mx:double – akumulátory
+    for (std::size_t s = 0; s < in.size(); ++s) {     // s:size_t – index vzorku
+        const Scalar e = std::abs(net.predict(in[s])[0] - tg[s][0]);  // e:double – absolutní chyba
+        mae += e;                                     // přičti do sumy
+        mx = std::max(mx, e);                         // aktualizuj maximum
+    }
+    return { mae / static_cast<Scalar>(in.size()), mx };  // {průměr, maximum}
+}
+
 // Spočítá střední a maximální absolutní chybu na husté mřížce + malou tabulku.
 void evaluate_1d(nn::NeuralNetwork& net, const Task1D& task) {  // net:síť (mění cache při predikci); task:úloha
     constexpr std::size_t grid = 200;   // grid:size_t – počet bodů husté mřížky pro měření chyby (konstanta)
@@ -86,8 +128,9 @@ void run_task_1d(const Task1D& task) {  // task:const Task1D& – zadání úloh
     std::cout << "=== Approximating f(x) = " << task.name  // vytiskni hlavičku s názvem funkce
               << "  on [" << task.lo << ", " << task.hi << "] ===\n";  // a s definičním oborem
 
-    std::vector<Vector> inputs, targets;  // inputs, targets:vektory vektorů – trénovací data
-    make_dataset_1d(task, 120, inputs, targets);  // vygeneruj 120 vzorků
+    std::vector<Vector> inputs, targets;  // inputs, targets:vektory vektorů – celý dataset
+    make_dataset_1d(task, 150, inputs, targets);  // vygeneruj 150 vzorků
+    const Split data = split_holdout(inputs, targets, 5);  // 20 % (30 bodů) do validace, 80 % (120) do tréninku
 
     // Dvě skryté vrstvy tanh dají dost kapacity na hladké 1D funkce;
     // lineární výstup (identity) umí reprezentovat libovolný rozsah hodnot.
@@ -111,8 +154,18 @@ void run_task_1d(const Task1D& task) {  // task:const Task1D& – zadání úloh
                   << loss << std::defaultfloat << "\n";  // vytiskni ztrátu a vrať formát zpět
     };
 
-    net.train(inputs, targets, cfg);   // spusť trénink
-    evaluate_1d(net, task);            // změř a vypiš přesnost naučené sítě
+    net.train(data.train_in, data.train_tg, cfg);   // spusť trénink JEN na trénovací části
+
+    // Porovnej chybu na trénovacích datech a na neviděných validačních datech.
+    const ErrStats tr = eval_set(net, data.train_in, data.train_tg);  // tr:ErrStats – chyba na tréninku
+    const ErrStats va = eval_set(net, data.val_in, data.val_tg);      // va:ErrStats – chyba na validaci (neviděná data)
+    std::cout << std::fixed << std::setprecision(5);
+    std::cout << "  train:      mae = " << tr.mae << ",  max = " << tr.max_err
+              << "   (" << data.train_in.size() << " bodu, videnych)\n";
+    std::cout << "  validation: mae = " << va.mae << ",  max = " << va.max_err
+              << "   (" << data.val_in.size() << " bodu, NEvidenych)\n";
+
+    evaluate_1d(net, task);            // navíc: chyba proti skutečné křivce na husté mřížce + tabulka
 }
 
 // ---------------------------------------------------------------------------
@@ -131,7 +184,7 @@ void run_task_2d(const Task2D& task) {  // task:const Task2D& – zadání úloh
               << "  on [" << task.lo << ", " << task.hi << "]^2 ===\n";  // a oborem [lo,hi]^2
 
     constexpr std::size_t side = 24;    // side:size_t – počet bodů na jednu osu (mřížka side*side)
-    std::vector<Vector> inputs, targets;  // trénovací data (vstupy dvouprvkové, cíle jednoprvkové)
+    std::vector<Vector> inputs, targets;  // celý dataset (vstupy dvouprvkové, cíle jednoprvkové)
     inputs.reserve(side * side);        // předalokuj kapacitu na side*side vzorků
     targets.reserve(side * side);       // totéž pro cíle
     for (std::size_t i = 0; i < side; ++i) {      // i:size_t – index podél osy x
@@ -144,6 +197,7 @@ void run_task_2d(const Task2D& task) {  // task:const Task2D& – zadání úloh
             targets.push_back({task.fn(x, y)});  // cíl je {f(x, y)}
         }
     }
+    const Split data = split_holdout(inputs, targets, 5);  // 20 % mřížky do validace (neviděné body)
 
     nn::NeuralNetwork net(             // net:NeuralNetwork – topologie 2->48->48->1
         /*input_size=*/2,             // rozměr vstupu = 2 (proměnné x a y)
@@ -165,20 +219,16 @@ void run_task_2d(const Task2D& task) {  // task:const Task2D& – zadání úloh
                   << loss << std::defaultfloat << "\n";  // ztráta + reset formátu
     };
 
-    net.train(inputs, targets, cfg);   // spusť trénink
+    net.train(data.train_in, data.train_tg, cfg);   // spusť trénink JEN na trénovací části
 
-    Scalar mae = 0, max_err = 0;       // mae, max_err:double – akumulátory chyb (na trénovacích bodech)
-    for (const auto& in : inputs) {    // in:const Vector& – jeden vstupní bod {x, y}
-        const Scalar truth = task.fn(in[0], in[1]);  // truth:double – skutečná hodnota f(x,y)
-        const Scalar pred = net.predict(in)[0];      // pred:double – predikce sítě
-        const Scalar err = std::abs(pred - truth);   // err:double – absolutní chyba
-        mae += err;                    // přičti do sumy
-        max_err = std::max(max_err, err);  // aktualizuj maximum
-    }
-    mae /= static_cast<Scalar>(inputs.size());  // průměr přes všechny body
+    // Chyba na trénovacích datech vs. na neviděných validačních datech.
+    const ErrStats tr = eval_set(net, data.train_in, data.train_tg);  // tr:ErrStats – trénink (viděné body)
+    const ErrStats va = eval_set(net, data.val_in, data.val_tg);      // va:ErrStats – validace (neviděné body)
     std::cout << std::fixed << std::setprecision(5);  // formát výpisu
-    std::cout << "  mean abs error = " << mae         // střední absolutní chyba
-              << ",  max abs error = " << max_err << "\n";  // maximální chyba
+    std::cout << "  train:      mae = " << tr.mae << ",  max = " << tr.max_err
+              << "   (" << data.train_in.size() << " bodu, videnych)\n";
+    std::cout << "  validation: mae = " << va.mae << ",  max = " << va.max_err
+              << "   (" << data.val_in.size() << " bodu, NEvidenych)\n";
     std::cout << "        x         y      f(x,y)     net(x,y)\n";  // hlavička tabulky
     for (int k = 0; k <= 5; ++k) {     // k:int – 6 vzorových řádků (0..5) po diagonále
         const Scalar t = static_cast<Scalar>(k) / 5.0;  // t:double – parametr 0..1
