@@ -23,8 +23,17 @@ add_executable(approximate src/main.cpp)
 target_link_libraries(approximate PRIVATE nn)
 target_compile_options(approximate PRIVATE ${NN_WARNINGS})
 
+add_executable(minimize src/minimize.cpp)
+target_link_libraries(minimize PRIVATE nn)
+target_compile_options(minimize PRIVATE ${NN_WARNINGS})
+
 enable_testing()
 add_executable(nn_tests tests/test_nn.cpp)
 target_link_libraries(nn_tests PRIVATE nn)
 target_compile_options(nn_tests PRIVATE ${NN_WARNINGS})
 add_test(NAME nn_tests COMMAND nn_tests)
+
+add_executable(test_optimize tests/test_optimize.cpp)
+target_link_libraries(test_optimize PRIVATE nn)
+target_compile_options(test_optimize PRIVATE ${NN_WARNINGS})
+add_test(NAME test_optimize COMMAND test_optimize)

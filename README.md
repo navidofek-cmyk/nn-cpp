@@ -20,8 +20,11 @@ Demo natrénuje síť na aproximaci několika matematických funkcí.
 include/nn/neural_network.hpp            knihovna (Activation, Layer, NeuralNetwork)
 include/nn/neural_network_annotated.hpp  učební kopie s komentářem u každého řádku
                                          (typ proměnné + význam); chová se identicky
+include/nn/optimize.hpp                  minimalizace funkcí (konj. gradienty + multi-start)
 src/main.cpp                    demo — aproximace několika funkcí
-tests/test_nn.cpp               jednoduché testy (XOR, regrese sinu, tvary)
+src/minimize.cpp                demo — minimalizace „ošklivých" funkcí (banán, mnoho minim)
+tests/test_nn.cpp               testy sítě (XOR, regrese sinu, generalizace, tvary)
+tests/test_optimize.cpp         testy optimalizátoru (sphere, Rosenbrock, Rastrigin, ...)
 docs/THEORY.md                  matematická teorie navázaná přesně na řádky kódu
 docs/WALKTHROUGH.md             průvodce po blocích: proč tam každý kus kódu je
 CMakeLists.txt                  build
@@ -79,8 +82,9 @@ Lokálně: `bash docs/check-consistency.sh`.
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 
-./build/approximate      # demo trénuje a vypisuje tabulky chyb
-./build/nn_tests         # testy (nebo: ctest --test-dir build)
+./build/approximate      # demo — aproximace funkcí sítí (tabulky chyb)
+./build/minimize         # demo — minimalizace „ošklivých" funkcí
+ctest --test-dir build   # všechny testy (nn_tests + test_optimize)
 ```
 
 Vyžaduje kompilátor s podporou C++20 (GCC 10+, Clang 12+, MSVC 2019+).
@@ -105,6 +109,37 @@ Dvourozměrná (vstup `x, y`):
 Pro každou funkci se vytvoří nová síť, natrénuje se na vzorcích z definičního
 oboru a vypíše se tabulka porovnávající predikci sítě se skutečnou hodnotou
 včetně střední a maximální absolutní chyby.
+
+## Minimalizace funkcí (`./build/minimize`)
+
+Stejný princip jako trénink sítě — jdi po gradientu dolů — se dá použít i na
+**hledání minima funkcí**. Modul [`include/nn/optimize.hpp`](include/nn/optimize.hpp)
+nabízí nelineární konjugované gradienty s Armijo line-search (gradient se počítá
+numericky, takže funguje na libovolnou funkci) a **multi-start** z náhodných
+počátků pro globální hledání. Demo `src/minimize.cpp` to ukazuje na klasických
+testovacích funkcích:
+
+| Funkce | Charakter | Globální minimum |
+|--------|-----------|------------------|
+| Sphere | konvexní miska | `(0,0)`, f=0 |
+| **Rosenbrock** („banán") | úzké zakřivené údolí | `(1,1)`, f=0 |
+| **Rastrigin** | mřížka mnoha lokálních minim | `(0,0)`, f=0 |
+| **Ackley** | spousta vln, hluboká jáma | `(0,0)`, f=0 |
+| Himmelblau | čtyři rovnocenná minima | např. `(3,2)`, f=0 |
+
+Pointa: **banánové údolí** (Rosenbrock) zvládne lokální metoda i z jednoho
+počátku, ale funkce s **mnoha lokálními minimy** (Rastrigin, Ackley) jeden běh
+uvězní v nejbližší jámě — teprve multi-start najde globální minimum. Demo tenhle
+rozdíl vypisuje vedle sebe (jeden běh uvázne s `f ≈ 5–8`, multi-start dá `f ≈ 0`).
+
+```cpp
+#include "nn/optimize.hpp"
+// f(x,y) = (1-x)^2 + 100(y-x^2)^2  (Rosenbrock)
+auto rosen = [](const nn::opt::Vec& p) {
+    return (1 - p[0]) * (1 - p[0]) + 100 * (p[1] - p[0]*p[0]) * (p[1] - p[0]*p[0]);
+};
+nn::opt::Result r = nn::opt::minimize(rosen, {-1.2, 1.0});  // -> x ≈ (1, 1), f ≈ 0
+```
 
 ## Použití knihovny
 
