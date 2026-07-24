@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Pohádka o neuronové síti, která se učí kreslit funkce — každá kapitola navázaná na skutečný C++20 kód.">
+<title>Pohádka o síti, která se učila kreslit</title>
+<style>
+  :root {
+    /* světlý režim — teplý pergamen (den) */
+    --bg:      #f3ead6;
+    --bg-2:    #ece0c6;
+    --ink:     #302a42;
+    --ink-2:   #5b5270;
+    --gold:    #a8761f;
+    --gold-bright: #b8862f;
+    --rose:    #a8455c;
+    --green:   #4a7a4e;
+    --line:    rgba(48,42,66,0.16);
+    --code-bg: #efe6cf;
+    --code-ink:#3a3350;
+    --star:    rgba(48,42,66,0.28);
+    --shadow:  rgba(48,42,66,0.10);
+
+    --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+    --mono:  ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+
+    --measure: 40rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      /* noční iluminovaný rukopis (noc) */
+      --bg:      #14111f;
+      --bg-2:    #1c1830;
+      --ink:     #ece3cf;
+      --ink-2:   #b3a9c4;
+      --gold:    #e8b45a;
+      --gold-bright: #f2c775;
+      --rose:    #e0899a;
+      --green:   #93c896;
+      --line:    rgba(236,227,207,0.14);
+      --code-bg: #100d1a;
+      --code-ink:#dcd3e4;
+      --star:    rgba(236,227,207,0.55);
+      --shadow:  rgba(0,0,0,0.45);
+    }
+  }
+  /* explicitní přepínač čtenáře musí vyhrát v obou směrech */
+  :root[data-theme="light"] {
+    --bg:#f3ead6; --bg-2:#ece0c6; --ink:#302a42; --ink-2:#5b5270;
+    --gold:#a8761f; --gold-bright:#b8862f; --rose:#a8455c; --green:#4a7a4e;
+    --line:rgba(48,42,66,0.16); --code-bg:#efe6cf; --code-ink:#3a3350;
+    --star:rgba(48,42,66,0.28); --shadow:rgba(48,42,66,0.10);
+  }
+  :root[data-theme="dark"] {
+    --bg:#14111f; --bg-2:#1c1830; --ink:#ece3cf; --ink-2:#b3a9c4;
+    --gold:#e8b45a; --gold-bright:#f2c775; --rose:#e0899a; --green:#93c896;
+    --line:rgba(236,227,207,0.14); --code-bg:#100d1a; --code-ink:#dcd3e4;
+    --star:rgba(236,227,207,0.55); --shadow:rgba(0,0,0,0.45);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: clamp(1.02rem, 0.55vw + 0.92rem, 1.18rem);
+    line-height: 1.72;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem; }
+
+  /* ---------- HERO ---------- */
+  .hero {
+    position: relative;
+    min-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    overflow: hidden;
+    border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(120% 80% at 50% 0%, var(--bg-2), var(--bg) 70%);
+  }
+  #sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+  .hero__inner { position: relative; z-index: 2; padding: 4rem 1.5rem; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 1.6rem;
+    padding-left: 0.42em;
+  }
+  .hero h1 {
+    font-size: clamp(2.5rem, 6vw + 1rem, 5rem);
+    line-height: 1.02;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    margin: 0;
+    text-wrap: balance;
+    font-style: italic;
+  }
+  .hero h1 .plain { font-style: normal; }
+  .hero .lede {
+    max-width: 34rem;
+    margin: 1.8rem auto 2.4rem;
+    color: var(--ink-2);
+    font-size: 1.15rem;
+    text-wrap: pretty;
+  }
+  #curve { display: block; margin: 0 auto; width: min(30rem, 82vw); height: 120px; }
+  .scrollcue {
+    margin-top: 2.6rem; font-family: var(--mono); font-size: 0.7rem;
+    letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-2);
+    opacity: 0.8;
+  }
+  .rule {
+    width: 100%; border: none; height: 1px; background: var(--line);
+    margin: 0;
+  }
+  .ornament {
+    text-align: center; color: var(--gold);
+    font-size: 1.3rem; margin: 3.4rem 0; letter-spacing: 0.6em;
+    padding-left: 0.6em;
+  }
+
+  /* ---------- CHAPTERS ---------- */
+  .chapter { padding: 3.2rem 0; border-bottom: 1px solid var(--line); }
+  .chapter:last-of-type { border-bottom: none; }
+  .chapter__num {
+    font-family: var(--mono);
+    font-size: 0.72rem; letter-spacing: 0.34em; text-transform: uppercase;
+    color: var(--gold); margin: 0 0 0.5rem;
+  }
+  .chapter h2 {
+    font-size: clamp(1.55rem, 2.2vw + 1rem, 2.3rem);
+    font-weight: 500; line-height: 1.12; margin: 0 0 1.3rem;
+    text-wrap: balance; letter-spacing: -0.01em;
+  }
+  .prose { max-width: var(--measure); }
+  .prose p { margin: 0 0 1.15rem; }
+  .prose p.tale { }
+  /* iluminovaná iniciála */
+  .chapter .prose > p.tale:first-of-type::first-letter {
+    font-size: 3.4em;
+    line-height: 0.72;
+    float: left;
+    margin: 0.06em 0.09em -0.02em 0;
+    color: var(--gold);
+    font-weight: 600;
+    font-style: normal;
+  }
+  .aside {
+    margin: 1.4rem 0 0.2rem;
+    padding: 0.2rem 0 0.2rem 1.1rem;
+    border-left: 2px solid var(--gold);
+    color: var(--ink-2);
+    font-style: italic;
+    font-size: 0.98rem;
+  }
+  .aside b { color: var(--ink); font-style: normal; font-weight: 600; }
+
+  /* ---------- CODE ---------- */
+  figure.code { margin: 1.7rem 0 0.4rem; }
+  .code__bar {
+    display: flex; align-items: center; gap: 0.6rem;
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--ink-2);
+    padding: 0 0.2rem 0.5rem;
+  }
+  .code__bar .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); flex: none; }
+  pre {
+    margin: 0;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    box-shadow: 0 10px 30px -22px var(--shadow);
+  }
+  code { font-family: var(--mono); }
+  .prose code, .aside code {
+    background: var(--code-bg);
+    padding: 0.06em 0.34em; border-radius: 5px;
+    font-size: 0.86em; border: 1px solid var(--line);
+  }
+  .tok-key { color: var(--rose); }
+  .tok-fn  { color: var(--gold-bright); }
+  .tok-com { color: var(--ink-2); font-style: italic; }
+  .tok-num { color: var(--green); }
+  .tok-str { color: var(--green); }
+
+  /* ---------- RESULTS TABLE ---------- */
+  .results { overflow-x: auto; margin: 1.6rem 0 0.4rem; }
+  table {
+    border-collapse: collapse; width: 100%; min-width: 30rem;
+    font-family: var(--mono); font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td { text-align: left; padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--line); }
+  th { color: var(--gold); font-weight: 600; letter-spacing: 0.04em; }
+  td.n { text-align: right; }
+  .ok { color: var(--green); }
+
+  /* ---------- EPILOG ---------- */
+  .epilog { text-align: center; padding: 4rem 0 5rem; }
+  .epilog .fin {
+    font-style: italic; font-size: 1.9rem; color: var(--gold); margin: 0 0 1.4rem;
+  }
+  .links { display: flex; flex-wrap: wrap; gap: 0.7rem; justify-content: center; margin-top: 1.4rem; }
+  .links a {
+    font-family: var(--mono); font-size: 0.76rem; letter-spacing: 0.04em;
+    color: var(--ink); text-decoration: none;
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 0.45rem 0.95rem; transition: border-color .2s, color .2s;
+  }
+  .links a:hover, .links a:focus-visible { border-color: var(--gold); color: var(--gold); }
+
+  a { color: var(--gold); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+
+  /* reveal */
+  .reveal { opacity: 0; transform: translateY(16px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .scrollcue { display: none; }
+  }
+</style>
+
+<main>
+  <!-- ================= HERO ================= -->
+  <header class="hero">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="hero__inner">
+      <p class="eyebrow">Pohádka o kódu &nbsp;·&nbsp; C++20</p>
+      <h1>O malé síti,<br>která se naučila <span class="plain">kreslit</span></h1>
+      <p class="lede">Byla jednou jedna neuronová síť. Neuměla nic — jen náhodná čísla.
+        A přece se naučila obtáhnout sinusovku, parabolu i kopeček zvonu. Tohle je
+        její příběh, kapitolu po kapitole, řádek po řádku skutečného kódu.</p>
+      <canvas id="curve" aria-label="Klikatá čára, která se postupně vyhlazuje do sinusovky"></canvas>
+      <p class="scrollcue">↓ začni číst ↓</p>
+    </div>
+  </header>
+
+  <div class="wrap">
+
+    <!-- ============ 1 ============ -->
+    <section class="chapter reveal" id="k1">
+      <p class="chapter__num">Kapitola první</p>
+      <h2>O království křivek, jež nikdo neuměl nakreslit</h2>
+      <div class="prose">
+        <p class="tale">Za devatero funkcemi žilo pět křivek. Vlnitá <em>sinusovka</em>,
+          co se houpe nahoru a dolů. Pyšná <em>parabola</em>, co míří k nebi. Tichý
+          <em>zvoneček</em> <code>exp(−x²)</code>, hrbolek uprostřed pláně. Rychlá
+          <code>sin(3x)</code>, co kmitá jako čmelák. A dvojčata <code>sin(x)·cos(y)</code>,
+          co tančí po dvou osách. Nikdo z obyvatel je neuměl obtáhnout — a tak se malá
+          síť rozhodla, že se to naučí.</p>
+        <p>V programu není království nic jiného než seznam úloh. Každý řádek říká:
+          jak se křivka jmenuje, jaká je, a na jakém kousku světa se má naučit.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>src/main.cpp — seznam funkcí</figcaption>
+<pre><code><span class="tok-key">const</span> std::vector&lt;Task1D&gt; tasks_1d = {
+  {<span class="tok-str">"sin(x)"</span>,      [](Scalar x){ <span class="tok-key">return</span> std::<span class="tok-fn">sin</span>(x); }, -pi, pi},
+  {<span class="tok-str">"x^2"</span>,         [](Scalar x){ <span class="tok-key">return</span> x*x;         }, -<span class="tok-num">1.0</span>, <span class="tok-num">1.0</span>},
+  {<span class="tok-str">"exp(-x^2)"</span>,   [](Scalar x){ <span class="tok-key">return</span> std::<span class="tok-fn">exp</span>(-x*x); }, -<span class="tok-num">3.0</span>, <span class="tok-num">3.0</span>},
+  {<span class="tok-str">"0.5*sin(3x)+0.5"</span>, [](Scalar x){ <span class="tok-key">return</span> <span class="tok-num">0.5</span>*std::<span class="tok-fn">sin</span>(<span class="tok-num">3</span>*x)+<span class="tok-num">0.5</span>; }, -pi, pi},
+};</code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> úloha je jen struktura <code>Task1D</code> — název,
+        funkce a meze <code>lo…hi</code>. Přidat další křivku znamená dopsat jeden řádek;
+        zbytek příběhu se nezmění.</p>
+    </section>
+
+    <!-- ============ 2 ============ -->
+    <section class="chapter reveal" id="k2">
+      <p class="chapter__num">Kapitola druhá</p>
+      <h2>Jak stavitelé vztyčili věže neuronů</h2>
+      <div class="prose">
+        <p class="tale">Stavitelé postavili několik věží za sebou. V každé věži sedělo
+          mnoho neuronů a od každého neuronu vedla nitka ke každému neuronu ve věži
+          následující. Těch nitek byly stovky — a přesto je stavitelé neschovali do
+          krabiček, nýbrž svinuli do jedné dlouhé stuhy, aby se k nim rychle dostali.</p>
+        <p>Ta „stuha“ je jeden plochý vektor vah o velikosti <code>počet_výstupů ×
+          počet_vstupů</code>. Váha z neuronu <code>i</code> do neuronu <code>o</code>
+          leží na místě <code>o·in + i</code>.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — třída Layer</figcaption>
+<pre><code>weights_(out_size * in_size),   <span class="tok-com">// jedna dlouhá stuha nitek</span>
+biases_(out_size, <span class="tok-num">0</span>),          <span class="tok-com">// práh pro každý neuron</span>
+pre_activation_(out_size),      <span class="tok-com">// paměť: součet před branou</span>
+output_(out_size),              <span class="tok-com">// paměť: hodnota za branou</span>
+delta_(out_size)                <span class="tok-com">// paměť: „jak moc jsem se spletl“</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> souvislá stuha (jeden <code>std::vector</code>)
+        leží v paměti pohromadě — procesor ji čte rychleji než rozházené krabičky.
+        Paměťové buffery se navíc naalokují hned při stavbě, aby se během učení už
+        nikdy nemuselo alokovat.</p>
+    </section>
+
+    <!-- ============ 3 ============ -->
+    <section class="chapter reveal" id="k3">
+      <p class="chapter__num">Kapitola třetí</p>
+      <h2>O kouzelných branách, které ohýbají čísla</h2>
+      <div class="prose">
+        <p class="tale">Na konci každého neuronu stála brána. Bez brány by byly věže
+          k ničemu — jen samé sčítání a násobení, dohromady pořád jen rovná čára.
+          Brána <em>tanh</em> ohýbá čísla jemně do vlnky. Brána <em>relu</em> je přísný
+          vrátný: co je záporné, nepustí. A ke každé bráně patří i její stín —
+          derivace — která později poví, jak bránou protéká oprava.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — activations::tanh</figcaption>
+<pre><code>[](Scalar x){ <span class="tok-key">return</span> std::<span class="tok-fn">tanh</span>(x); },          <span class="tok-com">// f(x) — brána</span>
+[](Scalar, Scalar y){ <span class="tok-key">return</span> <span class="tok-num">1</span> - y*y; },  <span class="tok-com">// f'(x) — její stín</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> derivace <code>tanh</code> se spočítá z už
+        hotového výstupu <code>y</code> jako <code>1 − y²</code> — levně, bez počítání
+        znovu. Právě nelinearita bran dává síti její kouzelnou sílu obtáhnout
+        libovolnou hladkou křivku.</p>
+    </section>
+
+    <!-- ============ 4 ============ -->
+    <section class="chapter reveal" id="k4">
+      <p class="chapter__num">Kapitola čtvrtá</p>
+      <h2>Proč nitky dostaly náhodnou délku</h2>
+      <div class="prose">
+        <p class="tale">Kdyby všechny nitky byly stejně dlouhé, každý neuron by myslel
+          totéž co jeho soused a navěky by se učili jednu a tutéž věc. Proto sudičky
+          každé nitce vylosovaly délku — ne příliš velkou, ne příliš malou, přesně tak
+          akorát, aby se signál cestou věžemi ani neztratil, ani nepřetekl.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — Layer::initialize (Xavier)</figcaption>
+<pre><code><span class="tok-key">const</span> Scalar limit = std::<span class="tok-fn">sqrt</span>(<span class="tok-num">6.0</span> / (in_size_ + out_size_));
+std::uniform_real_distribution&lt;Scalar&gt; dist(-limit, limit);
+<span class="tok-key">for</span> (<span class="tok-key">auto</span>&amp; w : weights_) w = <span class="tok-fn">dist</span>(rng);   <span class="tok-com">// náhodná délka nitky</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> tomu losování se říká <b>Xavierova
+        inicializace</b>. Rozsah <code>√(6/(vstupy+výstupy))</code> udrží rozptyl signálu
+        i oprav podobný ve všech vrstvách. Prahy začínají na nule — symetrii už rozbily
+        nitky.</p>
+    </section>
+
+    <div class="ornament">✦ &nbsp; ❧ &nbsp; ✦</div>
+
+    <!-- ============ 5 ============ -->
+    <section class="chapter reveal" id="k5">
+      <p class="chapter__num">Kapitola pátá</p>
+      <h2>Cesta tam — jak číslo prošlo věžemi</h2>
+      <div class="prose">
+        <p class="tale">A tak jednoho dne vešlo do první věže číslo. V každém neuronu se
+          sečetlo, co k němu po nitkách přiteklo, přidal se práh, a číslo prošlo bránou.
+          Co vyšlo, putovalo do věže další. Když opustilo věž poslední, byl to
+          <em>odhad</em> sítě — její první, ještě nešikovný pokus nakreslit křivku.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — Layer::forward</figcaption>
+<pre><code>Scalar sum = biases_[o];                 <span class="tok-com">// začni prahem</span>
+<span class="tok-key">for</span> (std::size_t i = <span class="tok-num">0</span>; i &lt; in_size_; ++i)
+    sum += weights_[row + i] * input[i]; <span class="tok-com">// nitka × co po ní přiteklo</span>
+pre_activation_[o] = sum;                <span class="tok-com">// zapamatuj (pro cestu zpět)</span>
+output_[o] = activation_.<span class="tok-fn">f</span>(sum);       <span class="tok-com">// projdi branou</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> tomu se říká <b>dopředný průchod</b>.
+        <code>predict()</code> jen pošle výstup jedné vrstvy na vstup další, dokola,
+        až padne odhad. Hodnoty se cestou ukládají — budou potřeba, až se bude počítat
+        omyl.</p>
+    </section>
+
+    <!-- ============ 6 ============ -->
+    <section class="chapter reveal" id="k6">
+      <p class="chapter__num">Kapitola šestá</p>
+      <h2>Jak se pozná, že se síť spletla</h2>
+      <div class="prose">
+        <p class="tale">Odhad se položil vedle pravdy. Kde se rozcházely, tam vznikla
+          mezera — a aby velké omyly křičely hlasitěji než malé, každá mezera se
+          umocnila na druhou. Součet těch čtverců byl <em>zármutek</em> sítě. Čím menší
+          zármutek, tím krásnější kresba.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — NeuralNetwork::loss (MSE)</figcaption>
+<pre><code><span class="tok-key">const</span> Scalar diff = out[o] - targets[s][o]; <span class="tok-com">// mezera odhad − pravda</span>
+total += diff * diff;                         <span class="tok-com">// umocni: velké omyly křičí</span>
+...
+<span class="tok-key">return</span> total / inputs.size();                 <span class="tok-com">// průměrný zármutek</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> je to <b>střední kvadratická chyba (MSE)</b>.
+        Hladká, všude diferencovatelná — proto se z ní dá spočítat, kterým směrem nitky
+        popotáhnout.</p>
+    </section>
+
+    <!-- ============ 7 ============ -->
+    <section class="chapter reveal" id="k7">
+      <p class="chapter__num">Kapitola sedmá</p>
+      <h2>Poslové omylu, kteří běželi zpátky</h2>
+      <div class="prose">
+        <p class="tale">Teď se stalo to nejchytřejší. Od poslední věže vyběhli poslové a
+          nesli zprávu o omylu zpět — z věže do věže, proti proudu. Každý neuron se tak
+          dozvěděl, jak velký díl viny nese. Vina se cestou násobila stínem brány
+          (derivací), takže každý věděl přesně, jak moc za omyl může on sám.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — chybový člen (delta)</figcaption>
+<pre><code><span class="tok-key">const</span> Scalar error = out[o] - target[o];              <span class="tok-com">// (odhad − pravda)</span>
+out_delta[o] = error * activation().<span class="tok-fn">df</span>(out_pre[o], out[o]); <span class="tok-com">// × stín brány</span>
+<span class="tok-com">// ... a totéž se šíří z věže do věže směrem ke vstupu</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> tohle je <b>zpětné šíření
+        (back-propagation)</b>. Smyčka jde vrstvami odzadu dopředu, protože vina
+        každé vrstvy závisí na vině té za ní. Odtud „<i>back</i>“.</p>
+    </section>
+
+    <!-- ============ 8 ============ -->
+    <section class="chapter reveal" id="k8">
+      <p class="chapter__num">Kapitola osmá</p>
+      <h2>Sestup do údolí</h2>
+      <div class="prose">
+        <p class="tale">Když každý neuron znal svůj díl viny, popotáhl své nitky o malý
+          krůček — vždy dolů, směrem k menšímu zármutku, jako když poutník sestupuje z
+          kopce do údolí za mlhy. Ne velký skok, jen krůček. A zítra zas. Kdo spěchá,
+          přeskočí údolí; kdo courá, nedojde. Proto ten krůček — <em>rychlost učení</em>.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — apply_gradients (SGD)</figcaption>
+<pre><code><span class="tok-key">const</span> Scalar scale = learning_rate / batch_count; <span class="tok-com">// velikost krůčku</span>
+w[i] -= scale * gw[i];  <span class="tok-com">// popotáhni nitku PROTI směru viny</span>
+b[i] -= scale * gb[i];  <span class="tok-com">// totéž pro práh</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> <b>gradientní sestup</b>. Znaménko
+        <code>−=</code> je celé tajemství: gradient ukazuje do kopce (víc zármutku), my
+        jdeme opačně, dolů. Dělení <code>batch_count</code> zprůměruje krok přes dávku.</p>
+    </section>
+
+    <!-- ============ 9 ============ -->
+    <section class="chapter reveal" id="k9">
+      <p class="chapter__num">Kapitola devátá</p>
+      <h2>Tisíckrát dokola, noc co noc</h2>
+      <div class="prose">
+        <p class="tale">Jednou to nestačí. A tak síť cvičila znovu a znovu — každé kolo
+          byla jedna <em>epocha</em>. Aby se nenaučila jen pořadí, zamíchala si pokaždé
+          karty a procvičovala po malých hrstkách vzorků. Tisíce nocí popotahovala
+          nitky, až se zármutek scvrkl na kapku.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>neural_network.hpp — trénovací smyčka</figcaption>
+<pre><code><span class="tok-key">for</span> (epocha = <span class="tok-num">0</span>; epocha &lt; epochs; ++epocha) {
+    <span class="tok-key">if</span> (shuffle) std::<span class="tok-fn">shuffle</span>(order...);   <span class="tok-com">// zamíchej karty</span>
+    <span class="tok-key">for</span> (každá dávka) {
+        <span class="tok-fn">zero_gradients</span>();                 <span class="tok-com">// čistý list</span>
+        <span class="tok-fn">accumulate_gradient</span>(x, t);        <span class="tok-com">// tam a zpátky</span>
+        <span class="tok-fn">apply_gradients</span>(lr, B);           <span class="tok-com">// krůček dolů</span>
+    }
+}</code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> <b>mini-batch stochastický gradientní
+        sestup</b>. Míchání rozbíjí korelace mezi vzorky a dělá učení stabilnějším.</p>
+    </section>
+
+    <!-- ============ 10 ============ -->
+    <section class="chapter reveal" id="k10">
+      <p class="chapter__num">Kapitola desátá</p>
+      <h2>Šťastný konec — a stráže, které nad ním bdí</h2>
+      <div class="prose">
+        <p class="tale">A ejhle — síť nakreslila všechny křivky, a mýlila se míň než o
+          vlásek. Aby to nebyla jen pohádka, hlídají ji <em>stráže</em> (testy): naučí ji
+          záludné XOR a změří, že zármutek u sinusovky opravdu klesl. A poslové ze tří
+          zemí (Linux, Windows, macOS) potvrdí, že kouzlo funguje všude stejně.</p>
+      </div>
+      <div class="results">
+        <table>
+          <thead><tr><th>funkce</th><th class="n">průměrná chyba</th><th class="n">největší chyba</th></tr></thead>
+          <tbody>
+            <tr><td>sin(x)</td><td class="n">0.0063</td><td class="n">0.014</td></tr>
+            <tr><td>x²</td><td class="n">0.0035</td><td class="n">0.014</td></tr>
+            <tr><td>exp(−x²)</td><td class="n">0.0031</td><td class="n">0.011</td></tr>
+            <tr><td>0.5·sin(3x)+0.5</td><td class="n">0.0154</td><td class="n">0.086</td></tr>
+            <tr><td>sin(x)·cos(y)</td><td class="n">0.0439</td><td class="n">0.205</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>tests/test_nn.cpp — stráž u brány</figcaption>
+<pre><code><span class="tok-com">// XOR nejde vyřešit bez skryté vrstvy — když ho síť zvládne,</span>
+<span class="tok-com">// dokázala, že vrstvy a zpětné šíření opravdu fungují.</span>
+<span class="tok-fn">check</span>(std::<span class="tok-fn">abs</span>(pred - truth) &lt; <span class="tok-num">0.15</span>, <span class="tok-str">"XOR"</span>);   <span class="ok">// ok</span></code></pre>
+      </figure>
+      <p class="aside"><b>Ve skutečnosti:</b> testy vrací nenulový kód, když něco selže —
+        a právě podle něj poznají <code>ctest</code> i CI (tři systémy × tři kompilátory),
+        že je vše v pořádku.</p>
+    </section>
+
+    <!-- ============ EPILOG ============ -->
+    <section class="epilog reveal">
+      <hr class="rule" style="margin-bottom:2.4rem">
+      <p class="fin">A když nepřestala trénovat, kreslí dodnes.</p>
+      <p class="prose" style="margin:0 auto;color:var(--ink-2)">Celý příběh je pravdivý —
+        každý úryvek pochází ze skutečného kódu v tomto repozitáři.</p>
+      <div class="links">
+        <a href="../include/nn/neural_network.hpp">neural_network.hpp</a>
+        <a href="../src/main.cpp">main.cpp</a>
+        <a href="./THEORY.md">THEORY.md</a>
+        <a href="./WALKTHROUGH.md">WALKTHROUGH.md</a>
+      </div>
+      <p class="scrollcue" style="margin-top:2.2rem">❦ &nbsp; konec &nbsp; ❦</p>
+    </section>
+  </div>
+</main>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- hvězdná obloha (jen v tmavém režimu působí; ve světle jsou to jemné tečky) ---- */
+  (function stars(){
+    const c = document.getElementById('sky');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    let w, h, pts = [], raf = null;
+    function size(){
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = c.clientWidth; h = c.clientHeight;
+      c.width = w * dpr; c.height = h * dpr;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      const n = Math.round(w*h/9000);
+      pts = Array.from({length:n}, () => ({
+        x: Math.random()*w, y: Math.random()*h,
+        r: Math.random()*1.3 + 0.2,
+        base: Math.random()*0.5 + 0.2,
+        sp: Math.random()*0.9 + 0.2,
+        ph: Math.random()*Math.PI*2
+      }));
+    }
+    function col(){ return getComputedStyle(document.documentElement).getPropertyValue('--star').trim() || 'rgba(255,255,255,.5)'; }
+    function draw(t){
+      ctx.clearRect(0,0,w,h);
+      const base = col();
+      for (const p of pts){
+        const tw = reduce ? p.base : p.base + 0.4*Math.sin(t/1000*p.sp + p.ph);
+        ctx.globalAlpha = Math.max(0, Math.min(1, tw));
+        ctx.fillStyle = base;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (!reduce) raf = requestAnimationFrame(draw);
+    }
+    size();
+    if (reduce) draw(0); else raf = requestAnimationFrame(draw);
+    window.addEventListener('resize', () => { if(raf) cancelAnimationFrame(raf); size(); if(reduce) draw(0); else raf = requestAnimationFrame(draw); });
+  })();
+
+  /* ---- křivka, kterou se síť „učí“ kreslit (klikatá → hladká sinusovka) ---- */
+  (function learningCurve(){
+    const c = document.getElementById('curve');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    let w, h, dpr;
+    function size(){
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = c.clientWidth; h = c.clientHeight;
+      c.width = w*dpr; c.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    size();
+    // deterministický „šum“ počátečních vah
+    const noise = Array.from({length:64}, (_,i) => Math.sin(i*12.9898)*43758.5453 % 1);
+    function render(p){ // p: 0 = chaos, 1 = naučeno
+      ctx.clearRect(0,0,w,h);
+      const gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim();
+      const line = getComputedStyle(document.documentElement).getPropertyValue('--line').trim();
+      // cílová sinusovka (duch)
+      ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.beginPath();
+      for (let x=0;x<=w;x++){ const y=h/2 - Math.sin(x/w*Math.PI*2)*(h*0.32); x?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+      ctx.stroke();
+      // aktuální odhad sítě
+      ctx.strokeStyle = gold; ctx.lineWidth = 2.4; ctx.lineJoin='round';
+      ctx.beginPath();
+      for (let x=0;x<=w;x++){
+        const tgt = Math.sin(x/w*Math.PI*2)*(h*0.32);
+        const n = noise[Math.floor(x/w*63)] * (h*0.42);
+        const y = h/2 - (tgt*p + n*(1-p));
+        x?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      }
+      ctx.stroke();
+    }
+    if (reduce){ render(1); return; }
+    let start = null;
+    const period = 5200;
+    function loop(ts){
+      if (start===null) start = ts;
+      const t = ((ts-start) % period)/period;      // 0..1 dokola
+      // ease: rychle se učí, pak chvíli drží naučené
+      const p = t < 0.7 ? (1-Math.pow(1-t/0.7,3)) : 1;
+      render(p);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    window.addEventListener('resize', size);
+  })();
+
+  /* ---- postupné odkrývání kapitol ---- */
+  (function reveal(){
+    const els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window) || reduce){ els.forEach(e=>e.classList.add('in')); return; }
+    const io = new IntersectionObserver((ents)=>{
+      for (const e of ents){ if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }
+    }, {rootMargin:'0px 0px -12% 0px', threshold:0.12});
+    els.forEach(e=>io.observe(e));
+  })();
+</script>
+</html>

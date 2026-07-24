@@ -43,6 +43,24 @@ Ke kódu jsou tři doplňující pohledy:
   vyprávěný jako příběh (věže neuronů, kouzelné brány, poslové omylu, sestup do
   údolí), kde každá kapitola ukazuje skutečný úryvek kódu. Otevři v prohlížeči.
 
+### Publikace pohádky jako statického webu (GitHub Pages)
+
+Pohádka se dá hostovat jako statická stránka. Skript `docs/build-site.sh` z ní
+vyrobí úplný HTML dokument do složky `site/`; workflow
+`.github/workflows/pages.yml` ho pak nasadí na GitHub Pages.
+
+Lokální náhled:
+
+```bash
+./docs/build-site.sh          # vygeneruje site/index.html
+python3 -m http.server -d site 8000
+# otevři http://localhost:8000
+```
+
+Zapnutí na GitHubu (jednorázově): **Settings → Pages → Build and deployment →
+Source: _GitHub Actions_**. Po dalším pushi na větev se web sám nasadí a URL se
+objeví v běhu workflow (a v Settings → Pages).
+
 ## Sestavení a spuštění
 
 ```bash
