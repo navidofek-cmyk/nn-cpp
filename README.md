@@ -23,14 +23,22 @@ include/nn/neural_network_annotated.hpp  učební kopie s komentářem u každé
 src/main.cpp                    demo — aproximace několika funkcí
 tests/test_nn.cpp               jednoduché testy (XOR, regrese sinu, tvary)
 docs/THEORY.md                  matematická teorie navázaná přesně na řádky kódu
+docs/WALKTHROUGH.md             průvodce po blocích: proč tam každý kus kódu je
 CMakeLists.txt                  build
 ```
 
-## Teorie
+## Dokumentace
 
-Kompletní matematické pozadí (dopředný průchod, zpětné šíření, gradientní
-sestup, inicializace vah) s odkazy na konkrétní vzorce, proměnné a řádky
-zdrojového kódu najdeš v [`docs/THEORY.md`](docs/THEORY.md).
+Ke kódu jsou tři doplňující pohledy:
+
+- [`docs/THEORY.md`](docs/THEORY.md) — matematické pozadí (dopředný průchod,
+  zpětné šíření, gradientní sestup, inicializace) s odkazy na konkrétní vzorce,
+  proměnné a řádky zdrojového kódu. *Jaká matematika* se implementuje.
+- [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) — průvodce celým programem po
+  malých blocích s vysvětlením, *proč* je každý kus napsaný právě takhle
+  (rozhodnutí, alternativy, co by se pokazilo bez něj).
+- [`include/nn/neural_network_annotated.hpp`](include/nn/neural_network_annotated.hpp)
+  — kopie knihovny s komentářem u každého řádku (*co* dělá + typ proměnné).
 
 ## Sestavení a spuštění
 
