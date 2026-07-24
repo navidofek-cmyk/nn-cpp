@@ -61,6 +61,18 @@ Zapnutí na GitHubu (jednorázově): **Settings → Pages → Build and deployme
 Source: _GitHub Actions_**. Po dalším pushi na větev se web sám nasadí a URL se
 objeví v běhu workflow (a v Settings → Pages).
 
+### Kontrola konzistence dokumentace
+
+Skript `docs/check-consistency.sh` (a job _Docs consistency_ v CI) hlídá, že
+dokumentace nezaostane za kódem:
+
+- `site/index.html` je přesně to, co vyrobí `docs/build-site.sh` z pohádky;
+- čísla ve výsledkové tabulce v `docs/pohadka.html` odpovídají tomu, co skutečně
+  vytiskne `./build/approximate`.
+
+Když někdo změní demo nebo pohádku a zapomene srovnat to druhé, CI to zachytí.
+Lokálně: `bash docs/check-consistency.sh`.
+
 ## Sestavení a spuštění
 
 ```bash

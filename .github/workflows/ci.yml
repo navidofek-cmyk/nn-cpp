@@ -39,3 +39,15 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --build-config Release --output-on-failure
+
+  consistency:
+    name: Docs consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ověří, že site/index.html je v synchronu s docs/pohadka.html a že
+      # čísla ve výsledkové tabulce v pohádce odpovídají výstupu dema.
+      # Jen na Linuxu — čísla jsou deterministická díky pevným seedům.
+      - name: Check docs are in sync with code
+        run: bash docs/check-consistency.sh
