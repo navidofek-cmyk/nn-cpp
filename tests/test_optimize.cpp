@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "nn/neural_network.hpp"
 #include "nn/optimize.hpp"
 
 namespace {
@@ -87,6 +88,57 @@ void test_himmelblau() {
                            std::to_string(r.fx) + ")");
 }
 
+// Integration: a neural network learns a landscape (a Gaussian well), then the
+// optimizer finds the minimum of that LEARNED surface. If the network learned
+// the shape well, its minimum sits close to the true well center.
+void test_optimizer_on_learned_surface() {
+    // True surface: single well at (0.5, -0.4).
+    auto g = [](Scalar x, Scalar y) {
+        return -std::exp(-((x - 0.5) * (x - 0.5) + (y + 0.4) * (y + 0.4)) / 0.3);
+    };
+
+    std::vector<nn::Vector> in, tg;
+    constexpr std::size_t side = 15;
+    for (std::size_t i = 0; i < side; ++i) {
+        for (std::size_t j = 0; j < side; ++j) {
+            const Scalar x = -2.0 + 4.0 * static_cast<Scalar>(i) / (side - 1);
+            const Scalar y = -2.0 + 4.0 * static_cast<Scalar>(j) / (side - 1);
+            in.push_back({x, y});
+            tg.push_back({g(x, y)});
+        }
+    }
+
+    nn::NeuralNetwork net(2,
+                          {
+                              {24, nn::activations::tanh()},
+                              {24, nn::activations::tanh()},
+                              {1, nn::activations::identity()},
+                          },
+                          /*seed=*/5);
+    nn::TrainingConfig cfg;
+    cfg.epochs = 2500;
+    cfg.learning_rate = 0.02;
+    cfg.batch_size = 32;
+    net.train(in, tg, cfg);
+
+    // Minimize the learned surface (with a soft box penalty to stay in domain).
+    nn::opt::ObjFn learned = [&net](const nn::opt::Vec& p) {
+        Scalar pen = 0;
+        for (Scalar v : p) {
+            const Scalar over = std::max(std::abs(v) - 2.0, 0.0);
+            pen += over * over;
+        }
+        return net.predict(p)[0] + 50.0 * pen;
+    };
+    std::mt19937 rng(3);
+    const auto r = nn::opt::minimize_multistart(learned, 2, -2.0, 2.0, 60, rng);
+
+    const Scalar dx = r.x[0] - 0.5;
+    const Scalar dy = r.x[1] + 0.4;
+    check(std::sqrt(dx * dx + dy * dy) < 0.3,
+          "optimizer finds the learned well near its true center");
+}
+
 }  // namespace
 
 int main() {
@@ -94,6 +146,7 @@ int main() {
     test_rosenbrock();
     test_rastrigin_multistart();
     test_himmelblau();
+    test_optimizer_on_learned_surface();
 
     if (g_failures == 0) {
         std::cout << "\nAll optimizer tests passed.\n";

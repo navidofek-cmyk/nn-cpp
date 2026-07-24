@@ -205,6 +205,7 @@
   th, td { text-align: left; padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--line); }
   th { color: var(--gold); font-weight: 600; letter-spacing: 0.04em; }
   td.n { text-align: right; }
+  td.val { text-align: right; font-variant-numeric: tabular-nums; }
   .ok { color: var(--green); }
 
   /* ---------- EPILOG ---------- */
@@ -505,6 +506,48 @@ b[i] -= scale * gb[i];  <span class="tok-com">// totéž pro práh</span></code>
         že je vše v pořádku.</p>
     </section>
 
+    <!-- ============ 11 ============ -->
+    <section class="chapter reveal" id="k11">
+      <p class="chapter__num">Kapitola jedenáctá</p>
+      <h2>Poutník a nejhlubší údolí</h2>
+      <div class="prose">
+        <p class="tale">A tím by pohádka mohla skončit — jenže síť se mezitím
+          naučila nejen kreslit křivky, ale i celou <em>krajinu</em>: kopce a dvě
+          údolí, jedno mělké, jedno hluboké. Tu jednoho dne přišel poutník a hledal
+          to nejhlubší údolí. Uměl jen jedno — jít vždycky z kopce dolů (po gradientu,
+          jako když se učí síť). Od mělkého údolí do něj sklouzl a zastavil se: lokální
+          minimum, ne to nejhlubší.</p>
+        <p>Tak to zkusil znovu, a znovu — z mnoha náhodných míst (<em>multi-start</em>).
+          A z jednoho z nich se svezl až na dno hlubokého údolí, globálního minima.
+          A ten div: poutník bloudil po krajině, kterou se <em>naučila síť</em> — a
+          přesto našel skoro přesně tam, kde leží to skutečné nejhlubší údolí.</p>
+      </div>
+      <figure class="code">
+        <figcaption class="code__bar"><span class="dot"></span>src/learned_surface.cpp — naučená krajina jako cíl</figcaption>
+<pre><code><span class="tok-com">// naučená krajina = výstup natrénované sítě</span>
+nn::opt::ObjFn krajina = [&amp;net](<span class="tok-key">const</span> nn::opt::Vec&amp; p){
+    <span class="tok-key">return</span> net.<span class="tok-fn">predict</span>(p)[<span class="tok-num">0</span>];
+};
+<span class="tok-fn">minimize</span>(krajina, {-<span class="tok-num">1.2</span>, -<span class="tok-num">1.2</span>});                 <span class="tok-com">// sklouzne do MĚLKÉHO údolí</span>
+<span class="tok-fn">minimize_multistart</span>(krajina, <span class="tok-num">2</span>, -<span class="tok-num">2</span>, <span class="tok-num">2</span>, <span class="tok-num">120</span>, rng); <span class="tok-com">// najde to HLUBOKÉ</span></code></pre>
+      </figure>
+      <div class="results">
+        <table>
+          <thead><tr><th>hledání</th><th>nalezené minimum</th><th class="val">hloubka (síť)</th><th class="val">skutečná</th></tr></thead>
+          <tbody>
+            <tr><td>jeden běh</td><td>(−0.34, −0.26) — mělké</td><td class="val">−0.37</td><td class="val">−0.33</td></tr>
+            <tr><td>multi-start</td><td>(0.56, 0.52) — hluboké</td><td class="val">−0.69</td><td class="val">−0.97</td></tr>
+            <tr><td>skutečnost</td><td>(0.60, 0.60)</td><td class="val">—</td><td class="val">−1.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="aside"><b>Ve skutečnosti:</b> síť + optimalizátor spolu. Naučenou
+        krajinu (výstup sítě) bere <code>optimize.hpp</code> jako cílovou funkci a
+        sestupuje po (numerickém) gradientu. Síť hluboké úzké údolí trochu vyhladí —
+        proto je naučená hloubka (−0.69) menší než skutečná (−0.97) — ale jeho
+        <b>polohu</b> trefí: naučené minimum je od skutečného vzdálené jen <b>0.09</b>.</p>
+    </section>
+
     <!-- ============ EPILOG ============ -->
     <section class="epilog reveal">
       <hr class="rule" style="margin-bottom:2.4rem">
@@ -513,7 +556,9 @@ b[i] -= scale * gb[i];  <span class="tok-com">// totéž pro práh</span></code>
         každý úryvek pochází ze skutečného kódu v tomto repozitáři.</p>
       <div class="links">
         <a href="../include/nn/neural_network.hpp">neural_network.hpp</a>
+        <a href="../include/nn/optimize.hpp">optimize.hpp</a>
         <a href="../src/main.cpp">main.cpp</a>
+        <a href="../src/learned_surface.cpp">learned_surface.cpp</a>
         <a href="./THEORY.md">THEORY.md</a>
         <a href="./WALKTHROUGH.md">WALKTHROUGH.md</a>
       </div>

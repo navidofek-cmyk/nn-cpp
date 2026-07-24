@@ -23,8 +23,9 @@ include/nn/neural_network_annotated.hpp  učební kopie s komentářem u každé
 include/nn/optimize.hpp                  minimalizace funkcí (konj. gradienty + multi-start)
 src/main.cpp                    demo — aproximace několika funkcí
 src/minimize.cpp                demo — minimalizace „ošklivých" funkcí (banán, mnoho minim)
+src/learned_surface.cpp         demo — síť + optimalizátor: hledání minima naučené krajiny
 tests/test_nn.cpp               testy sítě (XOR, regrese sinu, generalizace, tvary)
-tests/test_optimize.cpp         testy optimalizátoru (sphere, Rosenbrock, Rastrigin, ...)
+tests/test_optimize.cpp         testy optimalizátoru + integrační test síť+optimalizátor
 docs/THEORY.md                  matematická teorie navázaná přesně na řádky kódu
 docs/WALKTHROUGH.md             průvodce po blocích: proč tam každý kus kódu je
 CMakeLists.txt                  build
@@ -131,6 +132,17 @@ Pointa: **banánové údolí** (Rosenbrock) zvládne lokální metoda i z jednoh
 počátku, ale funkce s **mnoha lokálními minimy** (Rastrigin, Ackley) jeden běh
 uvězní v nejbližší jámě — teprve multi-start najde globální minimum. Demo tenhle
 rozdíl vypisuje vedle sebe (jeden běh uvázne s `f ≈ 5–8`, multi-start dá `f ≈ 0`).
+
+### Síť + optimalizátor dohromady (`./build/learned_surface`)
+
+Obě části se dají propojit: síť se natrénuje na **kopcovité krajině** (2D funkce
+se dvěma údolími) a pak optimalizátor hledá minimum té **naučené** krajiny —
+sestupuje po gradientu výstupu sítě. Z jednoho počátku sklouzne do mělkého údolí
+(lokální minimum), ale multi-start najde to hluboké — a jeho poloha je jen ~0.09
+od skutečného minima. Ukazuje to, že se síť naučila tvar krajiny natolik věrně,
+že se v ní dá „chodit". (Trénink sítě je ostatně sám minimalizace ztráty — tady
+jen minimalizujeme, co se síť naučila.) Integrační test v `tests/test_optimize.cpp`
+tohle spojení ověřuje automaticky.
 
 ```cpp
 #include "nn/optimize.hpp"

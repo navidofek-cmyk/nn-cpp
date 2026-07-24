@@ -27,6 +27,10 @@ add_executable(minimize src/minimize.cpp)
 target_link_libraries(minimize PRIVATE nn)
 target_compile_options(minimize PRIVATE ${NN_WARNINGS})
 
+add_executable(learned_surface src/learned_surface.cpp)
+target_link_libraries(learned_surface PRIVATE nn)
+target_compile_options(learned_surface PRIVATE ${NN_WARNINGS})
+
 enable_testing()
 add_executable(nn_tests tests/test_nn.cpp)
 target_link_libraries(nn_tests PRIVATE nn)
