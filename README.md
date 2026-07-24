@@ -39,6 +39,9 @@ Ke kódu jsou tři doplňující pohledy:
   (rozhodnutí, alternativy, co by se pokazilo bez něj).
 - [`include/nn/neural_network_annotated.hpp`](include/nn/neural_network_annotated.hpp)
   — kopie knihovny s komentářem u každého řádku (*co* dělá + typ proměnné).
+- [`docs/pohadka.html`](docs/pohadka.html) — **webová pohádka**: celý program
+  vyprávěný jako příběh (věže neuronů, kouzelné brány, poslové omylu, sestup do
+  údolí), kde každá kapitola ukazuje skutečný úryvek kódu. Otevři v prohlížeči.
 
 ## Sestavení a spuštění
 
