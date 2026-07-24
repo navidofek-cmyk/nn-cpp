@@ -22,8 +22,15 @@ include/nn/neural_network_annotated.hpp  učební kopie s komentářem u každé
                                          (typ proměnné + význam); chová se identicky
 src/main.cpp                    demo — aproximace několika funkcí
 tests/test_nn.cpp               jednoduché testy (XOR, regrese sinu, tvary)
+docs/THEORY.md                  matematická teorie navázaná přesně na řádky kódu
 CMakeLists.txt                  build
 ```
+
+## Teorie
+
+Kompletní matematické pozadí (dopředný průchod, zpětné šíření, gradientní
+sestup, inicializace vah) s odkazy na konkrétní vzorce, proměnné a řádky
+zdrojového kódu najdeš v [`docs/THEORY.md`](docs/THEORY.md).
 
 ## Sestavení a spuštění
 
